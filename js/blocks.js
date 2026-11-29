@@ -124,6 +124,12 @@
     }
   }
 
-  PR.Blocks = { all, get, sizeOf, layerOf, byLayer, categories, image, imageFor, levelsOf, frameCount, animFpsOf, frameAt, setImage, buildLevels, pickLevel, loadImages };
+  // 그림(w×h)을 비율을 지키며 상자(boxW×boxH) 안 가운데에 맞춘 위치와 크기
+  function fitInto(w, h, boxW, boxH) {
+    const s = Math.min(boxW / w, boxH / h);
+    return { x: (boxW - w * s) / 2, y: (boxH - h * s) / 2, w: w * s, h: h * s };
+  }
+
+  PR.Blocks = { all, get, sizeOf, layerOf, byLayer, categories, image, imageFor, levelsOf, frameCount, animFpsOf, frameAt, fitInto, setImage, buildLevels, pickLevel, loadImages };
   if (typeof module !== 'undefined') module.exports = PR.Blocks;
 })(typeof globalThis !== 'undefined' ? globalThis : window);

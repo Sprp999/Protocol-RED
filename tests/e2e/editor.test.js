@@ -615,3 +615,29 @@ test('빈 칸에 닿은 블록 가장자리를 어둡게 하는 기능은 기본
   assert.equal(await env.page.evaluate(() => document.getElementById('btn-shade').classList.contains('active')), false, '끈 상태가 기억된다');
   assert.deepEqual(env.errors, []);
 });
+
+test('대형 배양 캡슐(2×3칸, 48프레임)은 가장자리에 걸치면 놓이지 않고, 놓으면 돌아간다', async () => {
+  await openEditor(env.page);
+  await env.page.waitForFunction(() => window.PR.Blocks.frameCount('capsule_big_1') === 48);
+  await pick(env.page, 'capsule_big_1');
+  const swatch = await env.page.evaluate(() => {
+    const c = document.querySelector('.palette-block[data-block-id="capsule_big_1"] canvas');
+    return c ? { w: c.width, h: c.height } : null;
+  });
+  assert.deepEqual(swatch, { w: 64, h: 64 });
+  await clickCell(env.page, 39, 5);
+  assert.equal(await count(env.page), 0, '가로 2칸이라 맵 오른쪽 끝에는 안 들어간다');
+  await clickCell(env.page, 5, 28);
+  assert.equal(await count(env.page), 0, '세로 3칸이라 맵 아래쪽 끝에는 안 들어간다');
+  await clickCell(env.page, 10, 10);
+  const p = await env.page.evaluate(() => window.__editor.getMap().layers.objects[0]);
+  assert.deepEqual([p.b, p.x, p.y, p.w, p.h], ['capsule_big_1', 10, 10, 2, 3]);
+  await env.page.mouse.move(5, 5);
+  await env.page.waitForTimeout(250);
+  assert.equal(await env.page.evaluate(() => window.__editor.getLastDraw().animated), 12);
+  // 여섯 칸 중 아무 칸을 지우개로 눌러도 통째로 지워진다
+  await env.page.click('[data-tool=erase]');
+  await clickCell(env.page, 11, 12);
+  assert.equal(await count(env.page), 0);
+  assert.deepEqual(env.errors, []);
+});

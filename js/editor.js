@@ -224,7 +224,8 @@
           const g = cv.getContext('2d');
           g.imageSmoothingEnabled = true;
           g.imageSmoothingQuality = 'high';
-          g.drawImage(level.src, 0, 0, level.w, level.h, 0, 0, 64, 64);
+          const fit = PR.Blocks.fitInto(level.w, level.h, 64, 64);
+          g.drawImage(level.src, 0, 0, level.w, level.h, fit.x, fit.y, fit.w, fit.h);
         } else {
           sw.style.background = b.color;
         }

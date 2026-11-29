@@ -230,3 +230,25 @@ test('모든 블록의 막힘(solid)은 층의 규칙과 같다 (바닥 계열�
 test('벽에 붙은 꾸미기(환풍기)는 통과할 수 없다', () => {
   assert.equal(real.find((b) => b.id === 'fan_1').solid, true);
 });
+
+test('fitInto는 그림 비율을 지키면서 상자 안 가운데에 맞춘다', () => {
+  assert.deepEqual(B.fitInto(64, 64, 64, 64), { x: 0, y: 0, w: 64, h: 64 });
+  const tall = B.fitInto(128, 192, 64, 64);
+  assert.equal(tall.h, 64);
+  assert.ok(Math.abs(tall.w - 128 * (64 / 192)) < 1e-9);
+  assert.ok(Math.abs(tall.x - (64 - tall.w) / 2) < 1e-9);
+  const wide = B.fitInto(200, 100, 64, 64);
+  assert.deepEqual([wide.x, wide.w, wide.h, wide.y], [0, 64, 32, 16]);
+});
+
+test('대형 배양 캡슐은 물건 층의 2×3칸 48프레임(8×6) 애니메이션 건물이고, 막힌다', () => {
+  const b = real.find((x) => x.id === 'capsule_big_1');
+  assert.ok(b, 'capsule_big_1 블록이 없어요');
+  assert.deepEqual([b.layer, b.category, b.w, b.h, b.solid], ['objects', '건물', 2, 3, true]);
+  assert.deepEqual([b.anim.frames, b.anim.cols, b.anim.rows], [48, 8, 6]);
+  const buf = fs.readFileSync(path.join(__dirname, '..', '..', b.file));
+  const pw = buf.readUInt32BE(16), ph = buf.readUInt32BE(20);
+  assert.equal(pw % 8, 0);
+  assert.equal(ph % 6, 0);
+  assert.equal((pw / 8) / 2, (ph / 6) / 3, '프레임 한 장이 2×3칸 비율이에요');
+});
