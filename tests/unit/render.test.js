@@ -357,7 +357,11 @@ function shadeEnv(fn) {
     createElement: () => ({
       width: 0, height: 0,
       getContext: () => new Proxy({}, {
-        get: (t, k) => (k === 'createLinearGradient' || k === 'createRadialGradient' ? () => ({ addColorStop() {} }) : () => {}),
+        get: (t, k) => {
+          if (k === 'createLinearGradient' || k === 'createRadialGradient') return () => ({ addColorStop() {} });
+          if (k === 'createImageData') return (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) });
+          return () => {};
+        },
         set: () => true,
       }),
     }),
@@ -380,3 +384,43 @@ test('edgeShade를 켜면 빈 칸에 닿은 변마다 어두운 가장자리를 
   assert.equal(run(1, undefined).res.shaded, 0, '기본은 끔(게임이 켜서 쓴다)');
   assert.equal(run(0.05, true).res.shaded, 0, '칸이 너무 작으면 그리지 않는다');
 }));
+
+// ---- 캐릭터 그리기와 drawEntities ----
+test('drawEntities는 블록을 다 그린 뒤, 가장자리 어둡게 하기 전에 한 번 불린다', () => shadeEnv(() => {
+  const m = M.createMap({ id: 'c', name: 'c', width: 6, height: 6 });
+  M.placeBlock(m, 'floor', { id: 'floor_light_1', w: 1, h: 1 }, 2, 2);
+  B.setImage('floor_light_1', { width: 64, height: 64, tag: 'floor' });
+  const events = [];
+  const ctx = new Proxy({ imageSmoothingEnabled: true }, {
+    get: (t, k) => (k === 'drawImage' ? (img) => events.push(img && img.tag ? img.tag : 'shade') : k in t ? t[k] : () => {}),
+    set: (t, k, v) => { t[k] = v; return true; },
+  });
+  const calls = [];
+  R.drawMap(ctx, m, { scale: 1, x: 0, y: 0 }, { viewW: 800, viewH: 600, showGrid: false, edgeShade: true,
+    drawEntities: (c, view, cellPx) => { calls.push([view.scale, cellPx]); events.push('entities'); } });
+  assert.deepEqual(calls, [[1, 64]]);
+  assert.equal(events[0], 'floor');
+  assert.equal(events[1], 'entities');
+  assert.ok(events.slice(2).every((e) => e === 'shade') && events.length > 2, '그다음에 어둡게');
+}));
+
+test('drawCharacter는 시트에서 잘라낸 프레임을 발바닥 위치에 맞춰 그린다', () => {
+  require('../../data/characters.js');
+  const C = require('../../js/character.js');
+  const def = C.get('red');
+  const rec = [];
+  const ctx = new Proxy({ imageSmoothingEnabled: null }, {
+    get: (t, k) => (k === 'drawImage' ? (...a) => rec.push({ args: a, smooth: t.imageSmoothingEnabled }) : k in t ? t[k] : () => {}),
+    set: (t, k, v) => { t[k] = v; return true; },
+  });
+  const sheet = { width: 576, height: 352 };
+  R.drawCharacter(ctx, sheet, def, 'walk', 'left', 3, { x: 500, y: 400 }, 1);
+  const a = rec[0].args;
+  assert.equal(a[0], sheet);
+  assert.deepEqual(a.slice(1, 5), [216, 88, 72, 88], '왼쪽 방향 4번째 프레임');
+  assert.deepEqual(a.slice(5, 9), [500 - def.anchor.x, 400 - def.anchor.y, 72, 88], '발바닥이 놓일 위치에 맞춤');
+  assert.equal(rec[0].smooth, false, '1배 이상은 픽셀이 번지지 않게');
+  R.drawCharacter(ctx, sheet, def, 'idle', 'down', 0, { x: 100, y: 100 }, 0.5);
+  assert.equal(rec[1].smooth, true, '줄여 그릴 때는 부드럽게');
+  assert.deepEqual(rec[1].args.slice(7, 9), [36, 44], '크기도 비율대로 줄어든다');
+});

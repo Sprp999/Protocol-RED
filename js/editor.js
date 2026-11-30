@@ -67,7 +67,15 @@
   let lastDraw = { drawn: 0, animated: 0 };
   let drawCount = 0;
   let animTimer = 0;
+  // ---- 테스트 플레이(RED로 걸어 다니기) 상태 ----
+  const PLAY_SCALE = 2; // 한 칸 128px. 캐릭터 그림이 정수 배로 선명하게 보인다
+  const playUi = { active: false, play: null, keys: { left: false, right: false, up: false, down: false }, raf: 0, last: 0, images: null, def: PR.Character.get('red') };
   window.__editor = {
+    isPlaying: () => playUi.active,
+    getPlay: () => (playUi.play
+      ? { x: playUi.play.x, y: playUi.play.y, dir: playUi.play.dir, anim: playUi.play.anim, frame: playUi.play.frame(),
+          cell: playUi.play.cell(), spawn: playUi.play.spawn, imagesLoaded: !!(playUi.images && playUi.images.walk && playUi.images.idle) }
+      : null),
     getView: () => state.view,
     getMap: () => state.map,
     getSelection: () => state.rect,
@@ -91,6 +99,10 @@
     if (!state.cssW) return;
     const dpr = window.devicePixelRatio || 1;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (playUi.active) {
+      drawPlay();
+      return;
+    }
     let ghost = null;
     const block = state.blockId && PR.Blocks.get(state.blockId);
     if (state.tool === 'brush' && block && state.hover && !state.panning) {
@@ -104,6 +116,67 @@
     if (lastDraw.animated) animTimer = setTimeout(requestDraw, Math.max(16, 1000 / lastDraw.animated));
     $('zoom-label').textContent = Math.round(state.view.scale * 100) + '%';
   }
+  // 테스트 중 화면: 캐릭터가 가운데, 시작 깃발·격자·편집 표시는 숨기고 게임처럼 가장자리 어둡게를 켠다
+  function drawPlay() {
+    const play = playUi.play;
+    const view = play.camera(state.cssW, state.cssH, PLAY_SCALE);
+    lastDraw = PR.Render.drawMap(ctx, map, view, {
+      viewW: state.cssW, viewH: state.cssH, showGrid: false, markers: false, edgeShade: true,
+      drawEntities: (c, v, cellPx) => {
+        const sheet = playUi.images && playUi.images[play.anim];
+        if (!sheet) return;
+        const foot = play.foot();
+        PR.Render.drawCharacter(c, sheet, playUi.def, play.anim, play.dir, play.frame(),
+          { x: v.x + foot.x * cellPx, y: v.y + foot.y * cellPx }, cellPx / 64);
+      },
+    });
+    drawCount++;
+  }
+  function playLoop(ts) {
+    if (!playUi.active) return;
+    const dt = playUi.last ? ts - playUi.last : 16;
+    playUi.last = ts;
+    playUi.play.update(dt, playUi.keys);
+    draw();
+    playUi.raf = requestAnimationFrame(playLoop);
+  }
+  function showPlayMsg(text) {
+    $('play-msg').textContent = text || '';
+  }
+  function startPlay() {
+    if (playUi.active) return;
+    const play = PR.Play.create({ map, def: playUi.def, blockOf: PR.Blocks.get });
+    if (!play) {
+      showPlayMsg('걸어갈 수 있는 바닥이 없어서 테스트할 수 없어요. 바닥 블록을 먼저 놓아 주세요.');
+      return;
+    }
+    if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+    flushSave();
+    playUi.play = play;
+    playUi.active = true;
+    for (const k of Object.keys(playUi.keys)) playUi.keys[k] = false;
+    showPlayMsg(play.spawn.fallback ? '시작 깃발이 없거나 막힌 곳이라서, 가장 가까운 바닥에서 시작했어요.' : '');
+    document.body.classList.add('playing');
+    $('play-bar').classList.remove('hidden');
+    playUi.last = 0;
+    clearTimeout(animTimer);
+    playUi.raf = requestAnimationFrame(playLoop);
+  }
+  function stopPlay() {
+    if (!playUi.active) return;
+    playUi.active = false;
+    playUi.play = null;
+    cancelAnimationFrame(playUi.raf);
+    document.body.classList.remove('playing');
+    $('play-bar').classList.add('hidden');
+    showPlayMsg('');
+    for (const k of Object.keys(playUi.keys)) playUi.keys[k] = false;
+    requestDraw();
+  }
+  $('btn-test').onclick = startPlay;
+  $('btn-stop').onclick = stopPlay;
+  playUi.images = PR.Character.loadImages(playUi.def, requestDraw);
+
   function resizeCanvas() {
     const rect = canvas.getBoundingClientRect();
     const dpr = window.devicePixelRatio || 1;
@@ -291,6 +364,7 @@
   }
   canvas.addEventListener('wheel', (e) => {
     e.preventDefault();
+    if (playUi.active) return;
     const p = localPoint(e);
     zoomBy(Math.exp(-e.deltaY * 0.0015), p.x, p.y);
   }, { passive: false });
@@ -376,6 +450,7 @@
 
   canvas.addEventListener('contextmenu', (e) => e.preventDefault());
   canvas.addEventListener('pointerdown', (e) => {
+    if (playUi.active) return;
     canvas.setPointerCapture(e.pointerId);
     const p = localPoint(e);
     if (state.space || e.button === 1 || e.button === 2) {
@@ -395,6 +470,7 @@
     strokeTo(cell);
   });
   canvas.addEventListener('pointermove', (e) => {
+    if (playUi.active) return;
     const p = localPoint(e);
     state.hover = VM.screenToCell(state.view, p.x, p.y);
     if (state.panning) {
@@ -435,9 +511,23 @@
   });
 
   // ---------- 키보드 ----------
+  const PLAY_KEYS = { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down' };
   window.addEventListener('keydown', (e) => {
     const tag = (e.target && e.target.tagName) || '';
     if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+    if (playUi.active) {
+      // 테스트 중: 방향키/WASD 로 이동, Esc 로 돌아가기. 편집 단축키는 쓰지 않는다.
+      if (e.code === 'Escape') {
+        e.preventDefault();
+        stopPlay();
+      } else if (PLAY_KEYS[e.code]) {
+        e.preventDefault();
+        playUi.keys[PLAY_KEYS[e.code]] = true;
+      } else if (e.code === 'Space') {
+        e.preventDefault();
+      }
+      return;
+    }
     if (e.code === 'Space') {
       state.space = true;
       e.preventDefault();
@@ -454,9 +544,11 @@
   });
   window.addEventListener('keyup', (e) => {
     if (e.code === 'Space') state.space = false;
+    if (PLAY_KEYS[e.code]) playUi.keys[PLAY_KEYS[e.code]] = false;
   });
   window.addEventListener('blur', () => {
     state.space = false;
+    for (const k of Object.keys(playUi.keys)) playUi.keys[k] = false;
   });
 
   // ---------- 크기 변경 ----------
@@ -511,4 +603,5 @@
   syncUi();
   updateUndoButtons();
   resizeCanvas();
+  if (params.get('play') === '1') startPlay();
 })();

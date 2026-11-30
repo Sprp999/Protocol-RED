@@ -3,7 +3,7 @@
   const TILE = 64;
   const MAGENTA = '#ff00ff';
   // 한 칸이 화면에서 이 크기(px)보다 작으면 칸마다 그리지 않고 맵 전체를 한 장의 작은 그림으로 늘려 붙인다
-  const RASTER_BELOW = 3;
+  const RASTER_BELOW = 6; // 6px 미만이면 어차피 대표 색 네모로만 보이므로 한 장 그림이 더 빠르다
 
   function fillCell(ctx, x0, y0, x1, y1, color) {
     ctx.fillStyle = color;
@@ -220,6 +220,7 @@
     let drawn = 0;
     if (r.x1 >= r.x0 && r.y1 >= r.y0) {
       if (cellPx < RASTER_BELOW) {
+        ctx.imageSmoothingEnabled = cellPx < 1.5; // 1.5px 이상은 칸이 또렷한 네모로 보이게
         ctx.drawImage(rasterOf(map), 0, 0, map.width, map.height, view.x, view.y, map.width * cellPx, map.height * cellPx);
         drawn = MM.countPlacements(map);
       } else {
@@ -230,6 +231,9 @@
           }
         }
       }
+
+      // 캐릭터처럼 블록 위에 그릴 것들 (블록을 다 그린 뒤, 가장자리 어둡게 하기 전에)
+      if (opts.drawEntities) opts.drawEntities(ctx, view, cellPx);
 
       // 게임 화면과 같은 모양: 블록이 검은 빈 칸에 닿는 가장자리를 살짝 어둡게 (칸이 충분히 클 때만)
       if (edgeShade && cellPx >= SHADE_MIN_CELL) shaded = drawEdgeShade(ctx, map, view, cellPx, r);
@@ -285,6 +289,13 @@
     return { drawn, animated: animFps, shaded };
   }
 
+  // 캐릭터 한 프레임을 발바닥 위치(화면 px)에 맞춰 그린다. s: 화면 배율(1이면 그림 크기 그대로)
+  function drawCharacter(ctx, sheet, def, animName, dir, frame, footPx, s) {
+    const r = root.PR.Character.sourceRect(def, animName, dir, frame);
+    ctx.imageSmoothingEnabled = s < 1; // 줄일 때만 부드럽게, 1배 이상은 픽셀이 번지지 않게
+    ctx.drawImage(sheet, r.sx, r.sy, r.sw, r.sh, footPx.x - def.anchor.x * s, footPx.y - def.anchor.y * s, def.cell.w * s, def.cell.h * s);
+  }
+
   // 맵 목록의 작은 그림: 맵을 만들지 않고 저장된 데이터(줄 단위)에서 바로 그린다
   function drawThumbnailData(canvas, data) {
     const ctx = canvas.getContext('2d');
@@ -311,6 +322,6 @@
     ctx.strokeRect(Math.round(ox) - 0.5, Math.round(oy) - 0.5, Math.round(data.width * s) + 1, Math.round(data.height * s) + 1);
   }
 
-  PR.Render = { drawMap, drawThumbnailData, edgeShadeCells };
+  PR.Render = { drawMap, drawThumbnailData, drawCharacter, edgeShadeCells };
   if (typeof module !== 'undefined') module.exports = PR.Render;
 })(typeof globalThis !== 'undefined' ? globalThis : window);

@@ -117,6 +117,10 @@
       const open = el('a', 'btn-open', '열기');
       open.href = 'editor.html?id=' + encodeURIComponent(meta.id);
       actions.appendChild(open);
+      const playBtn = el('a', 'btn-play', '▶ 플레이');
+      playBtn.href = 'editor.html?id=' + encodeURIComponent(meta.id) + '&play=1';
+      playBtn.title = 'RED로 이 맵을 걸어 다녀 보기';
+      actions.appendChild(playBtn);
       const up = el('button', 'btn-up', '↑');
       up.title = '앞으로';
       up.disabled = index === 0;

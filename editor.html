@@ -10,11 +10,13 @@
   <header class="editor-top">
     <a id="btn-back" href="index.html">← 맵 목록</a>
     <strong id="map-title"></strong>
-    <button id="btn-resize">크기 변경</button>
+    <button id="btn-resize" class="edit-only">크기 변경</button>
     <span class="spacer"></span>
-    <button id="btn-undo" title="되돌리기 (Ctrl+Z)">되돌리기</button>
-    <button id="btn-redo" title="다시하기 (Ctrl+Y)">다시하기</button>
-    <span id="save-status" role="status">저장됨</span>
+    <button id="btn-test" class="primary edit-only" title="이 맵을 RED로 걸어 다녀 보기">▶ 테스트 플레이</button>
+    <span id="play-msg" class="play-msg" role="status"></span>
+    <button id="btn-undo" class="edit-only" title="되돌리기 (Ctrl+Z)">되돌리기</button>
+    <button id="btn-redo" class="edit-only" title="다시하기 (Ctrl+Y)">다시하기</button>
+    <span id="save-status" class="edit-only" role="status">저장됨</span>
   </header>
   <div id="quota-banner" class="banner hidden" role="alert"></div>
   <p id="not-found" class="empty hidden">맵을 찾을 수 없어요. <a href="index.html">맵 목록으로 돌아가기</a></p>
@@ -38,6 +40,7 @@
       </section>
     </aside>
     <main class="stage" id="stage">
+      <div id="play-bar" class="play-bar hidden">▶ 테스트 중 · 방향키 또는 W A S D 로 이동 · Esc 로 돌아가기 <button id="btn-stop">■ 편집으로 돌아가기</button></div>
       <canvas id="map-canvas"></canvas>
       <div class="zoombar">
         <button id="btn-zoom-out" title="축소">−</button>
@@ -56,7 +59,11 @@
   <script src="js/viewmath.js"></script>
   <script src="js/history.js"></script>
   <script src="js/store.js"></script>
+  <script src="data/characters.js"></script>
   <script src="js/blocks.js"></script>
+  <script src="js/character.js"></script>
+  <script src="js/walk.js"></script>
+  <script src="js/play.js"></script>
   <script src="js/render.js"></script>
   <script src="js/editor.js"></script>
 </body>

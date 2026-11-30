@@ -46,10 +46,19 @@ async function cellToScreen(page, cx, cy) {
   }, [cx, cy]);
 }
 
-async function openEditor(page, { width = 40, height = 30 } = {}) {
+// setup: 맵을 미리 꾸미는 코드(문자열). m 은 맵, MM 은 PR.MapModel. play: 주소에 play=1 을 붙여 바로 테스트 플레이로 연다.
+async function openEditor(page, { width = 40, height = 30, setup = '', play = false } = {}) {
   await page.goto(pageUrl('index.html'));
-  const id = await page.evaluate(([w, h]) => window.__store.createMap({ name: '시험', width: w, height: h }).id, [width, height]);
-  await page.goto(pageUrl('editor.html') + '?id=' + id);
+  const id = await page.evaluate(([w, h, src]) => {
+    const m = window.__store.createMap({ name: '시험', width: w, height: h });
+    if (src) {
+      // eslint-disable-next-line no-new-func
+      new Function('m', 'MM', src)(m, window.PR.MapModel);
+      window.__store.saveMap(m);
+    }
+    return m.id;
+  }, [width, height, setup]);
+  await page.goto(pageUrl('editor.html') + '?id=' + id + (play ? '&play=1' : ''));
   await page.waitForSelector('#map-canvas');
   await page.waitForFunction(() => window.__editor && window.__editor.getMap());
   return id;

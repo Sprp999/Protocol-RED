@@ -1,0 +1,167 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { launch, pageUrl, openEditor, count, pick, clickCell } = require('./helpers.js');
+
+let env;
+test.beforeEach(async () => {
+  env = await launch();
+  env.page.setDefaultTimeout(8000);
+});
+test.afterEach(async () => {
+  await env.browser.close();
+});
+
+const FLOOR = "{id:'floor_light_1',w:1,h:1}";
+// 10×6 방: 전부 바닥, (6,2)에 벽, 시작점 (2,2)
+const ROOM = `MM.fillRect(m,'floor',${FLOOR},0,0,9,5); MM.placeBlock(m,'walls',{id:'test_wall',w:1,h:1},6,2); MM.setStart(m,2,2);`;
+const play = (page) => page.evaluate(() => window.__editor.getPlay());
+const startTest = async (page) => {
+  await page.click('#btn-test');
+  await page.waitForFunction(() => window.__editor.isPlaying());
+};
+const hold = async (page, key, ms) => {
+  await page.keyboard.down(key);
+  await page.waitForTimeout(ms);
+  await page.keyboard.up(key);
+};
+
+test('테스트 플레이를 누르면 시작 깃발 칸의 가운데에서 RED가 정면을 보고 가만히 서 있다', async () => {
+  await openEditor(env.page, { width: 10, height: 6, setup: ROOM });
+  assert.equal(await env.page.evaluate(() => window.__editor.isPlaying()), false);
+  await startTest(env.page);
+  const p = await play(env.page);
+  assert.deepEqual([p.x, p.y], [2.5, 2.5]);
+  assert.equal(p.dir, 'down');
+  assert.equal(p.anim, 'idle');
+  assert.equal(p.spawn.fallback, false);
+  assert.equal(await env.page.evaluate(() => document.body.classList.contains('playing')), true);
+  assert.equal(await env.page.locator('#play-bar').isVisible(), true);
+  assert.equal(await env.page.locator('.sidebar').isVisible(), false, '테스트 중에는 편집 도구를 숨긴다');
+  await env.page.waitForFunction(() => window.__editor.getPlay().imagesLoaded);
+  assert.deepEqual(env.errors, []);
+});
+
+test('방향키로 걸으면 그 방향을 보며 걷기 애니메이션이 되고, 키를 떼면 가만히 있기로 바뀐다', async () => {
+  await openEditor(env.page, { width: 10, height: 6, setup: ROOM });
+  await startTest(env.page);
+  const x0 = (await play(env.page)).x;
+  await env.page.keyboard.down('ArrowRight');
+  await env.page.waitForTimeout(450);
+  const mid = await play(env.page);
+  assert.equal(mid.dir, 'right');
+  assert.equal(mid.anim, 'walk');
+  await env.page.keyboard.up('ArrowRight');
+  assert.ok(mid.x - x0 > 1 && mid.x - x0 < 2.6, `4칸/초로 약 0.45초 이동 (${mid.x - x0})`);
+  await env.page.waitForTimeout(150);
+  const after = await play(env.page);
+  assert.equal(after.anim, 'idle');
+  assert.equal(after.dir, 'right', '멈춰도 마지막에 보던 방향');
+  await hold(env.page, 'KeyA', 300);
+  assert.equal((await play(env.page)).dir, 'left', 'A 키도 왼쪽');
+  await hold(env.page, 'KeyW', 200);
+  assert.equal((await play(env.page)).dir, 'up');
+  const y1 = (await play(env.page)).y;
+  await hold(env.page, 'KeyS', 300);
+  const last = await play(env.page);
+  assert.equal(last.dir, 'down');
+  assert.ok(last.y > y1, 'S 키는 아래로');
+});
+
+test('벽에는 부딪혀서 통과하지 못하고, 맵 가장자리와 바닥 없는 검은 칸으로도 못 나간다', async () => {
+  await openEditor(env.page, { width: 10, height: 6, setup: ROOM.replace('setStart(m,2,2)', 'setStart(m,4,2)') });
+  await startTest(env.page);
+  await hold(env.page, 'ArrowRight', 1800);
+  const p = await play(env.page);
+  assert.ok(p.x < 6 - 0.28 + 0.03, `벽(6칸) 앞에서 멈춘다 x=${p.x}`);
+  assert.equal(p.anim, 'idle', '못 가면 제자리 모션');
+  await env.page.keyboard.press('Escape');
+  const small = await launch();
+  try {
+    small.page.setDefaultTimeout(8000);
+    await openEditor(small.page, { width: 10, height: 6, setup: `MM.fillRect(m,'floor',${FLOOR},1,1,3,3); MM.setStart(m,2,2);` });
+    await small.page.click('#btn-test');
+    await small.page.waitForFunction(() => window.__editor.isPlaying());
+    await hold(small.page, 'ArrowLeft', 1500);
+    await hold(small.page, 'ArrowUp', 1500);
+    const q = await small.page.evaluate(() => window.__editor.getPlay());
+    assert.ok(q.x >= 1.25 && q.x <= 1.4, `왼쪽 끝에서 멈춘다 x=${q.x}`);
+    assert.ok(q.y >= 1.15 && q.y <= 1.3, `위쪽 끝에서 멈춘다 y=${q.y}`);
+  } finally {
+    await small.browser.close();
+  }
+});
+
+test('Esc를 누르면 편집으로 돌아오고, 맵은 그대로이며 도구도 다시 쓸 수 있다', async () => {
+  await openEditor(env.page, { width: 10, height: 6, setup: ROOM });
+  const before = await count(env.page);
+  await startTest(env.page);
+  await hold(env.page, 'ArrowRight', 300);
+  await env.page.keyboard.press('Escape');
+  await env.page.waitForFunction(() => !window.__editor.isPlaying());
+  assert.equal(await env.page.locator('.sidebar').isVisible(), true);
+  assert.equal(await env.page.locator('#play-bar').isVisible(), false);
+  assert.equal(await count(env.page), before, '걸어 다녀도 맵은 바뀌지 않는다');
+  assert.equal(await env.page.evaluate(() => window.__editor.getPlay()), null);
+  await pick(env.page, 'test_crate');
+  await clickCell(env.page, 8, 4);
+  assert.equal(await count(env.page), before + 1, '편집 도구가 다시 동작한다');
+  // 버튼으로도 돌아올 수 있다
+  await startTest(env.page);
+  await env.page.click('#btn-stop');
+  await env.page.waitForFunction(() => !window.__editor.isPlaying());
+});
+
+test('테스트 중에는 맵을 눌러도 블록이 놓이지 않고, 키를 눌러도 되돌리기가 동작하지 않는다', async () => {
+  await openEditor(env.page, { width: 10, height: 6, setup: ROOM });
+  await pick(env.page, 'test_crate');
+  const before = await count(env.page);
+  await startTest(env.page);
+  await env.page.mouse.click(600, 400);
+  await env.page.keyboard.press('Control+z');
+  assert.equal(await count(env.page), before);
+});
+
+test('시작 깃발이 없으면 처음 걸을 수 있는 바닥에서 시작하고 안내 문구를 보여준다', async () => {
+  await openEditor(env.page, { width: 10, height: 6, setup: `MM.fillRect(m,'floor',${FLOOR},0,0,9,5);` });
+  await startTest(env.page);
+  const p = await play(env.page);
+  assert.deepEqual([p.x, p.y], [0.5, 0.5]);
+  assert.equal(p.spawn.fallback, true);
+  assert.match(await env.page.textContent('#play-msg'), /시작/);
+});
+
+test('깃발이 벽 위에 있으면 가장 가까운 걸을 수 있는 칸에서 시작한다', async () => {
+  await openEditor(env.page, { width: 10, height: 6, setup: ROOM.replace('setStart(m,2,2)', 'setStart(m,6,2)') });
+  await startTest(env.page);
+  const p = await play(env.page);
+  assert.equal(p.spawn.fallback, true);
+  assert.ok(Math.abs(p.x - 6.5) + Math.abs(p.y - 2.5) <= 1.01);
+});
+
+test('걸을 수 있는 바닥이 하나도 없으면 시작하지 않고 이유를 알려준다', async () => {
+  await openEditor(env.page, { width: 10, height: 6 });
+  await env.page.click('#btn-test');
+  await env.page.waitForTimeout(200);
+  assert.equal(await env.page.evaluate(() => window.__editor.isPlaying()), false);
+  assert.match(await env.page.textContent('#play-msg'), /바닥/);
+  assert.equal(await env.page.locator('.sidebar').isVisible(), true);
+});
+
+test('맵 목록의 플레이 버튼으로 열면 바로 테스트 플레이가 시작된다', async () => {
+  await openEditor(env.page, { width: 10, height: 6, setup: ROOM });
+  await env.page.goto(pageUrl('index.html'));
+  const href = await env.page.locator('.map-card .btn-play').first().getAttribute('href');
+  assert.match(href, /^editor\.html\?id=.+&play=1$/);
+  await env.page.click('.map-card .btn-play');
+  await env.page.waitForFunction(() => window.__editor && window.__editor.isPlaying());
+  assert.deepEqual([(await play(env.page)).x, (await play(env.page)).y], [2.5, 2.5]);
+});
+
+test('테스트 중에도 움직이는 블록은 계속 돌아가고 가장자리 어둡게는 켜져 있다', async () => {
+  await openEditor(env.page, { width: 10, height: 6, setup: ROOM + " MM.placeBlock(m,'walldeco',{id:'fan_1',w:1,h:1},3,0);" });
+  await startTest(env.page);
+  await env.page.waitForTimeout(300);
+  const d = await env.page.evaluate(() => window.__editor.getLastDraw());
+  assert.equal(d.animated, 16);
+  assert.ok(d.shaded > 0);
+});

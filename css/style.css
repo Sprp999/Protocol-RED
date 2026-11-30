@@ -66,9 +66,9 @@ a { color: var(--accent-2); }
 .card-meta { display: flex; gap: 8px; align-items: center; color: var(--muted); }
 .card-actions { display: flex; gap: 6px; flex-wrap: wrap; }
 .card-actions button, .card-actions a { padding: 5px 9px; font-size: 13px; }
-a.btn-open { background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--radius);
+a.btn-open, a.btn-play { background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--radius);
   color: var(--text); text-decoration: none; }
-a.btn-open:hover { border-color: var(--accent-2); }
+a.btn-open:hover, a.btn-play:hover { border-color: var(--accent-2); }
 .banner.ok { background: #12301c; border-color: var(--ok); color: #aef0c3; }
 
 /* ---- 맵 편집 페이지 ---- */
@@ -110,3 +110,10 @@ a.btn-open:hover { border-color: var(--accent-2); }
 .layer-row button { flex: 1 1 45%; }
 
 .palette-block .swatch canvas { width: 100%; height: 100%; object-fit: contain; }
+
+/* ---- 테스트 플레이 ---- */
+.play-msg { color: var(--warn); font-size: 13px; }
+.play-bar { flex: none; display: flex; align-items: center; gap: 12px; padding: 6px 12px; background: #1d1a12;
+  border-bottom: 1px solid var(--warn); color: #ffd48a; font-size: 13px; }
+body.playing .sidebar, body.playing .zoombar, body.playing .edit-only { display: none; }
+body.playing #map-canvas { cursor: default; }
