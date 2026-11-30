@@ -94,3 +94,22 @@ test('foot: 그림을 놓을 발바닥 위치(칸 단위)는 발 상자의 아�
   const p = P.create({ map: room([2, 3]), def: RED, blockOf });
   assert.deepEqual(p.foot(), { x: 2.5, y: 3.5 + RED.box.hh });
 });
+
+test('테스트 플레이 화면 배율: 기본은 1.5배(예전 2배보다 멀리)이고 1, 1.5, 2, 3배로 한 단계씩 조절한다', () => {
+  assert.deepEqual(P.ZOOM_STEPS, [1, 1.5, 2, 3]);
+  assert.equal(P.DEFAULT_ZOOM, 1.5);
+  assert.equal(P.stepZoom(1.5, +1), 2);
+  assert.equal(P.stepZoom(1.5, -1), 1);
+  assert.equal(P.stepZoom(1, -1), 1, '더 멀리는 못 간다');
+  assert.equal(P.stepZoom(3, +1), 3, '더 가까이는 못 간다');
+  assert.equal(P.stepZoom(2, -1), 1.5);
+});
+
+test('stepZoom: 저장된 값이 단계에 딱 맞지 않으면 가장 가까운 단계 기준으로 움직이고, 엉뚱한 값이면 기본값에서 시작한다', () => {
+  assert.equal(P.stepZoom(1.4, +1), 2, '1.4는 1.5에 가깝다');
+  assert.equal(P.stepZoom(5, -1), 2, '5는 3에 가깝다');
+  assert.equal(P.stepZoom(undefined, +1), 2, '기본 1.5에서 한 단계');
+  assert.equal(P.stepZoom(NaN, -1), 1);
+  assert.equal(P.nearestZoom('abc'), 1.5);
+  assert.equal(P.nearestZoom(2.2), 2);
+});

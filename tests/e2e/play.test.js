@@ -165,3 +165,59 @@ test('테스트 중에도 움직이는 블록은 계속 돌아가고 가장자�
   assert.equal(d.animated, 16);
   assert.ok(d.shaded > 0);
 });
+
+// ---- 화면 배율 (너무 가깝다는 의견으로 기본을 2배에서 1.5배로 낮추고, 조절할 수 있게 함) ----
+const scaleOf = (page) => page.evaluate(() => window.__editor.getPlayScale());
+
+test('테스트 플레이 화면 기본 배율은 1.5배다 (캐릭터를 둘러싼 화면이 예전보다 넓다)', async () => {
+  await openEditor(env.page, { width: 10, height: 6, setup: ROOM });
+  await startTest(env.page);
+  assert.equal(await scaleOf(env.page), 1.5);
+  // 보이는 칸 수: 가로가 화면 폭 ÷ (64×1.5)칸
+  const cells = await env.page.evaluate(() => document.getElementById('map-canvas').getBoundingClientRect().width / (64 * window.__editor.getPlayScale()));
+  assert.ok(cells > 11, `가로로 ${cells.toFixed(1)}칸이 보인다`);
+  assert.match(await env.page.textContent('#play-zoom'), /150%/);
+});
+
+test('마우스 휠과 + - 키로 한 단계씩 가깝게/멀게 보고, 1배와 3배에서 멈춘다', async () => {
+  await openEditor(env.page, { width: 10, height: 6, setup: ROOM });
+  await startTest(env.page);
+  await env.page.mouse.move(600, 400);
+  await env.page.mouse.wheel(0, 120); // 휠을 내리면 멀어진다
+  await env.page.waitForFunction(() => window.__editor.getPlayScale() === 1);
+  await env.page.waitForTimeout(200);
+  await env.page.mouse.wheel(0, 120);
+  await env.page.waitForTimeout(200);
+  assert.equal(await scaleOf(env.page), 1, '1배보다 멀어지지 않는다');
+  await env.page.keyboard.press('Equal'); // + 키 (=)
+  assert.equal(await scaleOf(env.page), 1.5);
+  await env.page.keyboard.press('NumpadAdd');
+  assert.equal(await scaleOf(env.page), 2);
+  await env.page.keyboard.press('Equal');
+  await env.page.keyboard.press('Equal');
+  assert.equal(await scaleOf(env.page), 3, '3배보다 가까워지지 않는다');
+  await env.page.keyboard.press('Minus');
+  assert.equal(await scaleOf(env.page), 2);
+  await env.page.keyboard.press('NumpadSubtract');
+  assert.equal(await scaleOf(env.page), 1.5);
+  assert.match(await env.page.textContent('#play-zoom'), /150%/);
+  // 배율을 바꿔도 캐릭터는 화면 가운데에 있고 걷기는 그대로 된다
+  await hold(env.page, 'ArrowRight', 200);
+  assert.equal((await play(env.page)).dir, 'right');
+});
+
+test('고른 배율은 기억되어 다음에 테스트 플레이를 열 때도 그대로이고, 편집 화면의 보기는 건드리지 않는다', async () => {
+  await openEditor(env.page, { width: 10, height: 6, setup: ROOM });
+  const editView = await env.page.evaluate(() => ({ ...window.__editor.getView() }));
+  await startTest(env.page);
+  await env.page.keyboard.press('Minus');
+  assert.equal(await scaleOf(env.page), 1);
+  await env.page.keyboard.press('Escape');
+  await env.page.waitForFunction(() => !window.__editor.isPlaying());
+  assert.deepEqual(await env.page.evaluate(() => ({ ...window.__editor.getView() })), editView, '편집 화면의 확대·위치는 그대로');
+  await env.page.reload();
+  await env.page.waitForFunction(() => window.__editor && window.__editor.getMap());
+  await startTest(env.page);
+  assert.equal(await scaleOf(env.page), 1);
+  assert.deepEqual(env.errors, []);
+});

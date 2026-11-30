@@ -117,3 +117,4 @@ a.btn-open:hover, a.btn-play:hover { border-color: var(--accent-2); }
   border-bottom: 1px solid var(--warn); color: #ffd48a; font-size: 13px; }
 body.playing .sidebar, body.playing .zoombar, body.playing .edit-only { display: none; }
 body.playing #map-canvas { cursor: default; }
+.play-zoom { color: #fff; font-weight: bold; min-width: 70px; }

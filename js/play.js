@@ -1,6 +1,22 @@
 (function (root) {
   const PR = (root.PR = root.PR || {});
   const TILE = 64;
+  // 테스트 플레이 화면 배율: 값이 클수록 캐릭터가 크고 가깝게 보인다
+  const ZOOM_STEPS = [1, 1.5, 2, 3];
+  const DEFAULT_ZOOM = 1.5;
+
+  // 단계에 딱 맞지 않거나 엉뚱한 값이면 가장 가까운 단계(없으면 기본값)로 맞춘다
+  function nearestZoom(z) {
+    const n = Number(z);
+    if (!Number.isFinite(n)) return DEFAULT_ZOOM;
+    return ZOOM_STEPS.reduce((best, s) => (Math.abs(s - n) < Math.abs(best - n) ? s : best), ZOOM_STEPS[0]);
+  }
+  // dir: +1 가깝게, -1 멀게. 처음과 끝 단계에서는 더 안 간다.
+  function stepZoom(current, dir) {
+    const i = ZOOM_STEPS.indexOf(nearestZoom(current));
+    return ZOOM_STEPS[Math.max(0, Math.min(ZOOM_STEPS.length - 1, i + dir))];
+  }
+
   const MAX_DT = 50; // ms. 탭이 멈췄다 돌아와도 한 번에 이만큼만 움직인다(벽을 뚫지 않게)
 
   // 맵을 걸어 다닐 수 있게 하는 상태. 걸을 수 있는 바닥이 하나도 없으면 null.
@@ -53,6 +69,6 @@
     return play;
   }
 
-  PR.Play = { create, MAX_DT };
+  PR.Play = { create, MAX_DT, ZOOM_STEPS, DEFAULT_ZOOM, nearestZoom, stepZoom };
   if (typeof module !== 'undefined') module.exports = PR.Play;
 })(typeof globalThis !== 'undefined' ? globalThis : window);

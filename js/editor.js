@@ -68,10 +68,17 @@
   let drawCount = 0;
   let animTimer = 0;
   // ---- 테스트 플레이(RED로 걸어 다니기) 상태 ----
-  const PLAY_SCALE = 2; // 한 칸 128px. 캐릭터 그림이 정수 배로 선명하게 보인다
-  const playUi = { active: false, play: null, keys: { left: false, right: false, up: false, down: false }, raf: 0, last: 0, images: null, def: PR.Character.get('red') };
+  function readPlayZoom() {
+    try {
+      return PR.Play.nearestZoom(window.localStorage.getItem('pr.playZoom') || PR.Play.DEFAULT_ZOOM);
+    } catch (e) {
+      return PR.Play.DEFAULT_ZOOM;
+    }
+  }
+  const playUi = { active: false, scale: readPlayZoom(), play: null, keys: { left: false, right: false, up: false, down: false }, raf: 0, last: 0, images: null, def: PR.Character.get('red') };
   window.__editor = {
     isPlaying: () => playUi.active,
+    getPlayScale: () => playUi.scale,
     getPlay: () => (playUi.play
       ? { x: playUi.play.x, y: playUi.play.y, dir: playUi.play.dir, anim: playUi.play.anim, frame: playUi.play.frame(),
           cell: playUi.play.cell(), spawn: playUi.play.spawn, imagesLoaded: !!(playUi.images && playUi.images.walk && playUi.images.idle) }
@@ -119,7 +126,7 @@
   // 테스트 중 화면: 캐릭터가 가운데, 시작 깃발·격자·편집 표시는 숨기고 게임처럼 가장자리 어둡게를 켠다
   function drawPlay() {
     const play = playUi.play;
-    const view = play.camera(state.cssW, state.cssH, PLAY_SCALE);
+    const view = play.camera(state.cssW, state.cssH, playUi.scale);
     lastDraw = PR.Render.drawMap(ctx, map, view, {
       viewW: state.cssW, viewH: state.cssH, showGrid: false, markers: false, edgeShade: true,
       drawEntities: (c, v, cellPx) => {
@@ -140,6 +147,14 @@
     draw();
     playUi.raf = requestAnimationFrame(playLoop);
   }
+  // 테스트 중 화면 배율을 한 단계 바꾼다 (dir: +1 가깝게, -1 멀게). 고른 값은 기억해 둔다.
+  function zoomPlay(dir) {
+    playUi.scale = PR.Play.stepZoom(playUi.scale, dir);
+    try {
+      window.localStorage.setItem('pr.playZoom', String(playUi.scale));
+    } catch (e) { /* 저장이 안 돼도 동작에는 문제없다 */ }
+    $('play-zoom').textContent = '화면 ' + Math.round(playUi.scale * 100) + '%';
+  }
   function showPlayMsg(text) {
     $('play-msg').textContent = text || '';
   }
@@ -158,6 +173,7 @@
     showPlayMsg(play.spawn.fallback ? '시작 깃발이 없거나 막힌 곳이라서, 가장 가까운 바닥에서 시작했어요.' : '');
     document.body.classList.add('playing');
     $('play-bar').classList.remove('hidden');
+    $('play-zoom').textContent = '화면 ' + Math.round(playUi.scale * 100) + '%';
     playUi.last = 0;
     clearTimeout(animTimer);
     playUi.raf = requestAnimationFrame(playLoop);
@@ -364,7 +380,15 @@
   }
   canvas.addEventListener('wheel', (e) => {
     e.preventDefault();
-    if (playUi.active) return;
+    if (playUi.active) {
+      // 휠을 올리면 가깝게, 내리면 멀게 (한 번에 한 단계씩, 너무 빨리 넘어가지 않게 간격을 둔다)
+      const now = performance.now();
+      if (now - (playUi.wheelAt || 0) > 100) {
+        playUi.wheelAt = now;
+        zoomPlay(e.deltaY < 0 ? +1 : -1);
+      }
+      return;
+    }
     const p = localPoint(e);
     zoomBy(Math.exp(-e.deltaY * 0.0015), p.x, p.y);
   }, { passive: false });
@@ -523,6 +547,12 @@
       } else if (PLAY_KEYS[e.code]) {
         e.preventDefault();
         playUi.keys[PLAY_KEYS[e.code]] = true;
+      } else if (e.code === 'Equal' || e.code === 'NumpadAdd') {
+        e.preventDefault();
+        zoomPlay(+1);
+      } else if (e.code === 'Minus' || e.code === 'NumpadSubtract') {
+        e.preventDefault();
+        zoomPlay(-1);
       } else if (e.code === 'Space') {
         e.preventDefault();
       }
