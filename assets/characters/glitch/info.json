@@ -1,0 +1,16 @@
+{
+  "id": "glitch",
+  "name": "글리치",
+  "note": "맵 도구의 테스트 플레이에 연결됨(data/characters.js). 걷기 10fps, 가만히 있기 6fps는 제가 정한 값이라 사용자 확인 필요.",
+  "directions": {
+    "file": "directions.png",
+    "cell": { "w": 72, "h": 100 },
+    "order": ["down", "left", "right", "up"],
+    "orderKorean": ["정면(아래 ↓)", "왼쪽(← 키)", "오른쪽(→ 키)", "반대방향(뒷모습, 위 ↑)"],
+    "confirmed": "사용자가 순서를 따로 말하지 않았지만, 4방향 그림이 대기 시트 각 행의 첫 프레임과 순서까지 정확히 일치해서 RED·제로와 같은 순서로 판단했다."
+  },
+  "animations": {
+    "walk": { "file": "walk.png", "cell": { "w": 72, "h": 100 }, "cols": 8, "rows": 4, "frames": 8, "fps": "10 (임시로 정함)", "note": "사용자 이름: run(걷기)" },
+    "idle": { "file": "idle.png", "cell": { "w": 72, "h": 100 }, "cols": 8, "rows": 4, "frames": 8, "fps": "6 (임시로 정함)", "note": "사용자 이름: wait(대기)" }
+  }
+}

@@ -226,7 +226,7 @@ test('고른 배율은 기억되어 다음에 테스트 플레이를 열 때도 
 test('캐릭터 고르기 목록에 RED와 제로가 있고 기본은 RED다', async () => {
   await openEditor(env.page, { width: 10, height: 6, setup: ROOM });
   const opts = await env.page.locator('#play-char option').evaluateAll((els) => els.map((e) => [e.value, e.textContent.trim()]));
-  assert.deepEqual(opts, [['red', 'RED'], ['zero', '제로']]);
+  assert.deepEqual(opts, [['red', 'RED'], ['zero', '제로'], ['glitch', '글리치']]);
   assert.equal(await env.page.inputValue('#play-char'), 'red');
   await startTest(env.page);
   assert.equal((await play(env.page)).character, 'red');
@@ -281,4 +281,21 @@ test('캐릭터마다 다른 그림으로 그려진다', async () => {
   const red = await shot('red');
   const zero = await shot('zero');
   assert.notEqual(red, zero);
+});
+
+test('글리치도 4방향으로 걷고, 키가 더 커도(100px) 발바닥이 칸 가운데에 맞는다', async () => {
+  await openEditor(env.page, { width: 10, height: 6, setup: ROOM });
+  await env.page.selectOption('#play-char', 'glitch');
+  await startTest(env.page);
+  await env.page.waitForFunction(() => window.__editor.getPlay().imagesLoaded);
+  assert.equal((await play(env.page)).character, 'glitch');
+  assert.deepEqual([(await play(env.page)).x, (await play(env.page)).y], [2.5, 2.5]);
+  for (const [key, dir] of [['ArrowRight', 'right'], ['ArrowLeft', 'left'], ['ArrowUp', 'up'], ['ArrowDown', 'down']]) {
+    await hold(env.page, key, 250);
+    assert.equal((await play(env.page)).dir, dir);
+  }
+  await env.page.keyboard.press('Escape');
+  await env.page.waitForFunction(() => !window.__editor.isPlaying());
+  assert.equal(await env.page.inputValue('#play-char'), 'glitch');
+  assert.deepEqual(env.errors, []);
 });

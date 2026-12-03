@@ -26,6 +26,17 @@
       box: { hw: 0.28, hh: 0.16 },
       speed: 4,
     },
+    {
+      id: 'glitch',
+      name: '글리치',
+      cell: { w: 72, h: 100 }, // 다른 캐릭터(88)보다 키가 큼
+      anchor: { x: 36, y: 98 },
+      directions: ['down', 'left', 'right', 'up'],
+      walk: { file: 'assets/characters/glitch/walk.png', cols: 8, rows: 4, frames: 8, fps: 10 },
+      idle: { file: 'assets/characters/glitch/idle.png', cols: 8, rows: 4, frames: 8, fps: 6 },
+      box: { hw: 0.28, hh: 0.16 },
+      speed: 4,
+    },
   ];
   if (typeof module !== 'undefined') module.exports = PR.CHARACTER_DEFS;
 })(typeof globalThis !== 'undefined' ? globalThis : window);

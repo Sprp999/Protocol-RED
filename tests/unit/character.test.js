@@ -60,3 +60,14 @@ test('정면은 아래쪽, 오른쪽 키는 3번째 그림(오른쪽 행)이다'
   assert.equal(RED.directions.indexOf('down'), 0);
   assert.equal(RED.directions.indexOf('right'), 2, '사용자 확인: 3번째 그림이 → 키용');
 });
+
+test('글리치 캐릭터는 한 칸이 72×100(RED·제로보다 키가 큼)이고 발바닥 위치가 그림 맨 아래에 맞는다', () => {
+  const g = C.get('glitch');
+  assert.ok(g);
+  assert.equal(g.name, '글리치');
+  assert.deepEqual(g.cell, { w: 72, h: 100 });
+  assert.deepEqual(g.directions, RED.directions);
+  assert.equal(g.anchor.y, 98, '그림 맨 아래(발끝) 줄');
+  assert.deepEqual(C.sourceRect(g, 'walk', 'right', 2), { sx: 144, sy: 200, sw: 72, sh: 100 });
+  assert.ok(g.walk.file.includes('glitch') && g.idle.file.includes('glitch'));
+});
