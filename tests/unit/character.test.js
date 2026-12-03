@@ -7,20 +7,35 @@ const C = require('../../js/character.js');
 
 const RED = C.get('red');
 
-test('RED 캐릭터 정의가 있고, 걷기·가만히 있기 시트 파일이 칸 크기×격자와 정확히 맞는다', () => {
-  assert.ok(RED);
-  assert.deepEqual(RED.directions, ['down', 'left', 'right', 'up']);
-  for (const name of ['walk', 'idle']) {
-    const a = RED[name];
-    const buf = fs.readFileSync(path.join(__dirname, '..', '..', a.file));
-    assert.equal(buf.readUInt32BE(16), a.cols * RED.cell.w, `${name} 가로`);
-    assert.equal(buf.readUInt32BE(20), a.rows * RED.cell.h, `${name} 세로`);
-    assert.equal(a.rows, RED.directions.length);
-    assert.ok(a.frames >= 1 && a.frames <= a.cols);
-    assert.ok(a.fps >= 1 && a.fps <= 60);
+test('모든 캐릭터는 id가 유일하고, 걷기·가만히 있기 시트 파일이 칸 크기×격자와 정확히 맞는다', () => {
+  const all = globalThis.PR.CHARACTER_DEFS;
+  assert.ok(all.length >= 2);
+  assert.equal(new Set(all.map((c) => c.id)).size, all.length);
+  for (const c of all) {
+    assert.ok(c.name, c.id);
+    assert.deepEqual(c.directions, ['down', 'left', 'right', 'up'], c.id);
+    for (const name of ['walk', 'idle']) {
+      const a = c[name];
+      const buf = fs.readFileSync(path.join(__dirname, '..', '..', a.file));
+      assert.equal(buf.readUInt32BE(16), a.cols * c.cell.w, `${c.id} ${name} 가로`);
+      assert.equal(buf.readUInt32BE(20), a.rows * c.cell.h, `${c.id} ${name} 세로`);
+      assert.equal(a.rows, c.directions.length, c.id);
+      assert.ok(a.frames >= 1 && a.frames <= a.cols, c.id);
+      assert.ok(a.fps >= 1 && a.fps <= 60, c.id);
+    }
+    assert.ok(c.speed > 0 && c.box.hw > 0 && c.box.hh > 0, c.id);
+    assert.ok(c.anchor.x > 0 && c.anchor.y > 0 && c.anchor.y <= c.cell.h, c.id);
   }
-  assert.ok(RED.speed > 0 && RED.box.hw > 0 && RED.box.hh > 0);
-  assert.ok(RED.anchor.x > 0 && RED.anchor.y > 0 && RED.anchor.y <= RED.cell.h);
+});
+
+test('제로 캐릭터가 이름과 함께 등록되어 있고, RED와 같은 칸 크기·방향 순서를 쓴다', () => {
+  const zero = C.get('zero');
+  assert.ok(zero);
+  assert.equal(zero.name, '제로');
+  assert.deepEqual(zero.cell, RED.cell);
+  assert.deepEqual(zero.directions, RED.directions);
+  assert.ok(zero.walk.file.includes('zero') && zero.idle.file.includes('zero'));
+  assert.equal(C.get('없는캐릭터'), null);
 });
 
 test('frameIndex: 시간(ms)과 초당 프레임으로 지금 프레임을 구하고 한 바퀴 돌면 처음으로 돌아간다', () => {

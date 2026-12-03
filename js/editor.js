@@ -75,12 +75,21 @@
       return PR.Play.DEFAULT_ZOOM;
     }
   }
-  const playUi = { active: false, scale: readPlayZoom(), play: null, keys: { left: false, right: false, up: false, down: false }, raf: 0, last: 0, images: null, def: PR.Character.get('red') };
+  // 걸어 다닐 캐릭터: 주소의 char= → 기억해 둔 선택 → 첫 번째 캐릭터 순서로 정한다
+  function readPlayChar() {
+    const known = (id) => (id && PR.Character.get(id) ? id : null);
+    let saved = null;
+    try {
+      saved = window.localStorage.getItem('pr.playChar');
+    } catch (e) { /* 저장소를 못 써도 동작한다 */ }
+    return known(params.get('char')) || known(saved) || PR.CHARACTER_DEFS[0].id;
+  }
+  const playUi = { active: false, scale: readPlayZoom(), play: null, keys: { left: false, right: false, up: false, down: false }, raf: 0, last: 0, images: null, imagesById: {}, def: PR.Character.get(readPlayChar()) };
   window.__editor = {
     isPlaying: () => playUi.active,
     getPlayScale: () => playUi.scale,
     getPlay: () => (playUi.play
-      ? { x: playUi.play.x, y: playUi.play.y, dir: playUi.play.dir, anim: playUi.play.anim, frame: playUi.play.frame(),
+      ? { character: playUi.def.id, x: playUi.play.x, y: playUi.play.y, dir: playUi.play.dir, anim: playUi.play.anim, frame: playUi.play.frame(),
           cell: playUi.play.cell(), spawn: playUi.play.spawn, imagesLoaded: !!(playUi.images && playUi.images.walk && playUi.images.idle) }
       : null),
     getView: () => state.view,
@@ -160,6 +169,9 @@
   }
   function startPlay() {
     if (playUi.active) return;
+    // 고른 캐릭터로 시작한다 (캐릭터마다 속도·충돌 크기가 다를 수 있다)
+    playUi.def = PR.Character.get(charSelect.value);
+    playUi.images = playUi.imagesById[playUi.def.id];
     const play = PR.Play.create({ map, def: playUi.def, blockOf: PR.Blocks.get });
     if (!play) {
       showPlayMsg('걸어갈 수 있는 바닥이 없어서 테스트할 수 없어요. 바닥 블록을 먼저 놓아 주세요.');
@@ -191,7 +203,24 @@
   }
   $('btn-test').onclick = startPlay;
   $('btn-stop').onclick = stopPlay;
-  playUi.images = PR.Character.loadImages(playUi.def, requestDraw);
+  // 캐릭터 목록을 채우고, 그림은 미리 다 불러 둔다(바꿔도 바로 보이게)
+  const charSelect = $('play-char');
+  for (const c of PR.CHARACTER_DEFS) {
+    const o = document.createElement('option');
+    o.value = c.id;
+    o.textContent = c.name;
+    charSelect.appendChild(o);
+    playUi.imagesById[c.id] = PR.Character.loadImages(c, requestDraw);
+  }
+  charSelect.value = playUi.def.id;
+  playUi.images = playUi.imagesById[playUi.def.id];
+  charSelect.onchange = () => {
+    playUi.def = PR.Character.get(charSelect.value);
+    playUi.images = playUi.imagesById[playUi.def.id];
+    try {
+      window.localStorage.setItem('pr.playChar', playUi.def.id);
+    } catch (e) { /* 저장이 안 돼도 동작에는 문제없다 */ }
+  };
 
   function resizeCanvas() {
     const rect = canvas.getBoundingClientRect();

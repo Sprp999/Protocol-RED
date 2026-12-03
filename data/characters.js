@@ -15,6 +15,17 @@
       box: { hw: 0.28, hh: 0.16 },
       speed: 4,
     },
+    {
+      id: 'zero',
+      name: '제로',
+      cell: { w: 72, h: 88 },
+      anchor: { x: 36, y: 86 },
+      directions: ['down', 'left', 'right', 'up'],
+      walk: { file: 'assets/characters/zero/walk.png', cols: 8, rows: 4, frames: 8, fps: 10 },
+      idle: { file: 'assets/characters/zero/idle.png', cols: 8, rows: 4, frames: 8, fps: 6 },
+      box: { hw: 0.28, hh: 0.16 },
+      speed: 4,
+    },
   ];
   if (typeof module !== 'undefined') module.exports = PR.CHARACTER_DEFS;
 })(typeof globalThis !== 'undefined' ? globalThis : window);
